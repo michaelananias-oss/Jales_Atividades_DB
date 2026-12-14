@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Catálogo de livros | Livraria Raiz{% endblock %}
+
+{% block content %}
+<section class="intro">
+  <p class="eyebrow">Livraria online</p>
+  <h1>Encontre sua próxima leitura</h1>
+  <p>Explore o catálogo e combine os filtros para refinar sua busca.</p>
+</section>
+
+{% if erro %}
+  <div class="notice notice-error" role="alert">{{ erro }}</div>
+{% endif %}
+
+<div class="catalog-layout">
+  <aside class="filter-panel" id="filtros">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Pesquisa avançada</p>
+        <h2>Filtros do catálogo</h2>
+      </div>
+      <span class="filter-icon" aria-hidden="true">⌕</span>
+    </div>
+    <form method="get" action="{{ url_for('catalogo.buscar') }}" id="catalog-filters">
+      <div class="field">
+        <label for="titulo">Título do livro</label>
+        <input id="titulo" name="titulo" type="search" maxlength="200"
+               value="{{ parametros.get('titulo', '') }}" placeholder="Ex.: Odisseia">
+        <small>Correspondência exata com o título ($eq).</small>
+      </div>
+
+      <fieldset class="field">
+        <legend>Faixa de preço</legend>
+        <div class="price-labels">
+          <span>Mínimo <output id="min-output">R$ {{ parametros.get('preco_min', '0') }}</output></span>
+          <span>Máximo <output id="max-output">R$ {{ parametros.get('preco_max', '500') }}</output></span>
+        </div>
+        <label class="sr-only" for="preco-min">Preço mínimo</label>
+        <input class="range-input" id="preco-min" name="preco_min" type="range"
+               min="0" max="500" step="0.01" value="{{ parametros.get('preco_min', '0') }}">
+        <label class="sr-only" for="preco-max">Preço máximo</label>
+        <input class="range-input" id="preco-max" name="preco_max" type="range"
+               min="0" max="500" step="0.01" value="{{ parametros.get('preco_max', '500') }}">
+        <small>Livros acima do mínimo ($gt) e abaixo do máximo ($lt).</small>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Categorias</legend>
+        <label class="sr-only" for="categorias">Selecione uma ou mais categorias</label>
+        <select id="categorias" name="categorias" multiple size="5">
+          {% for categoria in categorias %}
+            <option value="{{ categoria }}" {% if categoria in parametros.get('categorias', []) %}selected{% endif %}>
+              {{ categoria }}
+            </option>
+          {% endfor %}
+        </select>
+        <div class="radio-row">
+          <label><input type="radio" name="categoria_modo" value="incluir"
+            {% if parametros.get('categoria_modo', 'incluir') == 'incluir' %}checked{% endif %}> Incluir ($in)</label>
+          <label><input type="radio" name="categoria_modo" value="excluir"
+            {% if parametros.get('categoria_modo') == 'excluir' %}checked{% endif %}> Excluir ($nin)</label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label class="check-row" for="somente-edicao-recente">
+          <input id="somente-edicao-recente" name="somente_edicao_recente" type="checkbox" value="1"
+            {% if parametros.get('somente_edicao_recente') == '1' %}checked{% endif %}>
+          <span>Possui informação de edição recente</span>
+        </label>
+        <small>Verifica a existência do campo, não o seu valor ($exists).</small>
+      </div>
+
+      <div class="field">
+        <label for="tags">Tags (selecione várias)</label>
+        <select id="tags" name="tags" multiple size="6">
+          {% for tag in tags %}
+            <option value="{{ tag }}" {% if tag in parametros.get('tags', []) %}selected{% endif %}>
+              {{ tag }}
+            </option>
+          {% endfor %}
+        </select>
+        <small>O livro deve ter todas as tags escolhidas ($all).</small>
+      </div>
+
+      <fieldset class="field">
+        <legend>Quantidade exata de autores</legend>
+        <div class="author-options">
+          {% for quantidade in (1, 2, 3, 4) %}
+            <label>
+              <input type="radio" name="numero_autores" value="{{ quantidade }}"
+                {% if parametros.get('numero_autores') == quantidade|string %}checked{% endif %}>
+              {{ quantidade }} autor{% if quantidade != 1 %}es{% endif %}
+            </label>
+          {% endfor %}
+        </div>
+        <small>Conta elementos no array autores ($size).</small>
+      </fieldset>
+
+      <div class="form-actions">
+        <button class="button button-primary" type="submit">Aplicar filtros</button>
+        <a class="button button-quiet" href="{{ url_for('catalogo.buscar') }}">Limpar filtros</a>
+      </div>
+    </form>
+  </aside>
+
+  <section class="results" aria-labelledby="results-title">
+    <div class="results-heading">
+      <div>
+        <p class="eyebrow">Acervo</p>
+        <h2 id="results-title">Catálogo de livros</h2>
+      </div>
+      {% if not erro %}<p class="result-count">{{ total }} livro{% if total != 1 %}s{% endif %}</p>{% endif %}
+    </div>
+
+    {% if livros %}
+      <div class="book-grid">
+        {% for livro in livros %}
+          <article class="book-card">
+            <div class="book-cover" aria-hidden="true">
+              <span>{{ livro.titulo[:1] }}</span>
+              {% if livro.mais_recente_edicao is defined %}
+                <span class="edition-badge">Edição informada</span>
+              {% endif %}
+            </div>
+            <div class="book-info">
+              <p class="book-category">{{ livro.categoria }}</p>
+              <h3><a href="{{ url_for('catalogo.detalhe_livro', id_livro=livro._id) }}">{{ livro.titulo }}</a></h3>
+              <p class="book-authors">{{ livro.autores | join(', ') }}</p>
+              <p class="book-price">{{ livro.preco | moeda }}</p>
+              <div class="tag-list">
+                {% for tag in livro.tags[:3] %}
+                  <span>{{ tag }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% elif not erro %}
+      <div class="empty-state">
+        <span aria-hidden="true">⌕</span>
+        <h3>Nenhum livro encontrado</h3>
+        <p>Não encontramos livros com esses filtros. Ajuste os critérios ou limpe a busca.</p>
+      </div>
+    {% endif %}
+
+    {% if total_paginas > 1 %}
+      <nav class="pagination" aria-label="Paginação">
+        {% if pagina > 1 %}
+          <a href="{{ url_for('catalogo.buscar', pagina=pagina - 1, **parametros) }}">Anterior</a>
+        {% endif %}
+        <span>Página {{ pagina }} de {{ total_paginas }}</span>
+        {% if pagina < total_paginas %}
+          <a href="{{ url_for('catalogo.buscar', pagina=pagina + 1, **parametros) }}">Próxima</a>
+        {% endif %}
+      </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts_extra %}
+<script src="{{ url_for('static', filename='js/catalogo.js') }}" defer></script>
+{% endblock %}
